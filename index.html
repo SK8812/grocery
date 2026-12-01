@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Namma Maligai — Household Grocery List Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-900 text-amber-300 flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-emerald-950 tracking-tight truncate">Namma Maligai</h1>
+          <p class="text-[11px] font-medium text-emerald-700 truncate">வீட்டு மளிகை பட்டியல் • Smart Grocery Planner</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Bilingual Switcher -->
+        <div class="hidden sm:flex items-center bg-emerald-50 border border-emerald-200/70 rounded-lg p-0.5" role="group" aria-label="Language display">
+          <button type="button" data-lang-btn="both">EN + தமிழ்</button>
+          <button type="button" data-lang-btn="en">EN</button>
+          <button type="button" data-lang-btn="ta">தமிழ்</button>
+        </div>
+
+        <button type="button" id="openCustomItemBtn"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Custom Item</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Tab Switcher -->
+  <div class="lg:hidden sticky top-16 z-20 bg-[#FAFAF7]/95 backdrop-blur border-b border-slate-200 px-4 py-2">
+    <div class="flex gap-2 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
+      <button type="button" id="mobileTabCatalog">
+        <i data-lucide="store" class="w-4 h-4"></i>
+        <span>Browse Products</span>
+      </button>
+      <button type="button" id="mobileTabList">
+        <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+        <span>My Grocery List</span>
+        <span id="mobileListCount" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-400 text-emerald-950 text-[11px] font-extrabold">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Product Catalog -->
+      <section id="catalogColumn" class="lg:col-span-7 xl:col-span-8 space-y-4">
+        <!-- Search & Filter Card -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="searchInput" placeholder="Search items in English or Tamil (e.g., Dal, அரிசி, Soap, Oil)..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition" />
+            </div>
+            <span id="catalogCountLabel" class="text-xs font-semibold text-slate-500 shrink-0">Showing items</span>
+          </div>
+
+          <!-- Category Pills -->
+          <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- Right Column: Sticky Grocery List & Export Panel -->
+      <aside id="listColumn" class="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-md overflow-hidden flex flex-col max-h-[calc(100vh-6.5rem)]">
+
+          <!-- List Header -->
+          <div class="bg-emerald-900 text-white px-4 py-3.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="clipboard-check" class="w-5 h-5 text-amber-300"></i>
+              <div>
+                <h2 class="text-sm font-extrabold tracking-tight">My Grocery List</h2>
+                <p id="listHeaderCount" class="text-[11px] text-emerald-200 font-medium">0 items</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="resetSampleListBtn" title="Restore 33-item household list"
+                class="px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-[11px] font-semibold text-emerald-50 transition">
+                Restore 33
+              </button>
+              <button type="button" id="clearListBtn" title="Clear list"
+                class="p-1.5 rounded-lg bg-emerald-800/70 hover:bg-red-600 text-emerald-100 hover:text-white transition" aria-label="Clear all items">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Summary Stats -->
+          <div id="listSummaryBar" class="px-4 py-3 border-b border-slate-100 bg-white"></div>
+
+          <!-- Editable Customer / Header Details Accordion -->
+          <div class="border-b border-slate-100 bg-stone-50/70">
+            <button type="button" id="customerDetailsToggle"
+              class="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-slate-700 hover:bg-stone-100/70 transition">
+              <span class="inline-flex items-center gap-1.5">
+                <i data-lucide="user-round" class="w-3.5 h-3.5 text-emerald-800"></i>
+                Header Details (Name, ID, Phone)
+              </span>
+              <i id="customerToggleIcon" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+            </button>
+            <div id="customerDetailsBody" class="hidden px-4 pb-3 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="custNameInput" placeholder="Customer Name"
+                  class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-emerald-600" />
+                <input type="text" id="custIdInput" placeholder="ID (e.g., 1794)"
+                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-emerald-600" />
+                <input type="text" id="custPhoneInput" placeholder="Phone Number"
+                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-emerald-600" />
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer select-none">
+                <input type="checkbox" id="custIncludeCheck" class="rounded border-slate-300 text-emerald-800 focus:ring-emerald-600" />
+                <span>Show header details on exported PDF / Image / WhatsApp</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Scrollable List Items -->
+          <div id="groceryListItems" class="flex-1 overflow-y-auto p-3 space-y-2 bg-[#FAFAF7]"></div>
+
+          <!-- Export & Share Action Dock -->
+          <div class="p-3.5 bg-white border-t border-slate-200 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btnExportPdf"
+                class="py-2.5 px-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <i data-lucide="file-text" class="w-4 h-4 text-amber-300"></i>
+                <span>Export PDF</span>
+              </button>
+              <button type="button" id="btnExportImg"
+                class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <i data-lucide="image" class="w-4 h-4"></i>
+                <span>Export Image</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" id="btnShareWa"
+                class="col-span-2 py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span>Share to WhatsApp</span>
+              </button>
+              <button type="button" id="btnShareApps"
+                class="py-2.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1 transition" title="Share to other apps">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+                <span>Share</span>
+              </button>
+            </div>
+
+            <button type="button" id="btnCopyList"
+              class="w-full py-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-900 flex items-center justify-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy formatted text to clipboard</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Add Custom Item Modal -->
+  <div id="customItemModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-amber-300"></i>
+          <h3 class="font-bold text-sm">Add Custom Grocery Item</h3>
+        </div>
+        <button type="button" id="closeCustomModalBtn" class="p-1 rounded-lg hover:bg-emerald-800 text-emerald-100" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="customItemForm" class="p-5 space-y-3.5">
+        <div class="flex items-center gap-3.5">
+          <img id="customImgPreview" src="images/dal-pulses.jpg" alt="Preview"
+            class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0" />
+          <div class="flex-1">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Product Photo (Optional)</label>
+            <input type="file" id="customPhotoInput" accept="image/*"
+              class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100 cursor-pointer" />
+          </div>
+        </div>
+
+        <div>
+          <label for="customNameEn" class="block text-xs font-bold text-slate-700 mb-1">Item Name (English) *</label>
+          <input type="text" id="customNameEn" required placeholder="e.g., Groundnut Oil, Cashew Nuts"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+
+        <div>
+          <label for="customNameTa" class="block text-xs font-bold text-slate-700 mb-1">Tamil Name (Optional)</label>
+          <input type="text" id="customNameTa" placeholder="e.g., கடலை எண்ணெய், முந்திரி"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="customQty" class="block text-xs font-bold text-slate-700 mb-1">Quantity *</label>
+            <input type="number" id="customQty" step="any" min="0.1" value="1" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-emerald-600" />
+          </div>
+          <div>
+            <label for="customUnit" class="block text-xs font-bold text-slate-700 mb-1">Unit *</label>
+            <select id="customUnit" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white focus:outline-none focus:border-emerald-600">
+              <option value="kg">kg</option>
+              <option value="g">g (gram)</option>
+              <option value="L">L (litre)</option>
+              <option value="ml">ml</option>
+              <option value="pcs">qty (pcs)</option>
+              <option value="pack">pack</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="customCategory" class="block text-xs font-bold text-slate-700 mb-1">Category</label>
+            <select id="customCategory" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:border-emerald-600">
+              <option value="dal-pulses">Dal &amp; Pulses</option>
+              <option value="rice-flours">Rice &amp; Mixes</option>
+              <option value="oils-beverages">Oil &amp; Beverages</option>
+              <option value="spices-pantry">Spices &amp; Pantry</option>
+              <option value="cleaning-home">Cleaning &amp; Home</option>
+              <option value="personal-care">Personal Care</option>
+              <option value="pooja-items">Pooja &amp; Spiritual</option>
+            </select>
+          </div>
+          <div>
+            <label for="customNote" class="block text-xs font-bold text-slate-700 mb-1">Size / Brand Note</label>
+            <input type="text" id="customNote" placeholder="e.g., Medium Size"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelCustomModalBtn"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">Cancel</button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition">Save &amp; Add to List</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Export Image Preview & Share Modal -->
+  <div id="exportPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="image" class="w-5 h-5 text-amber-300"></i>
+          <h3 class="font-bold text-sm">Export &amp; Share Grocery List</h3>
+        </div>
+        <button type="button" id="closeExportModalBtn" class="p-1 rounded-lg hover:bg-emerald-800 text-emerald-100" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 bg-stone-100 flex justify-center">
+        <img id="exportPreviewImg" src="" alt="Generated Grocery List Preview"
+          class="max-w-full h-auto rounded-xl shadow-lg border border-slate-200" />
+      </div>
+
+      <div class="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="modalDownloadPngBtn"
+            class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Download Image (PNG)
+          </button>
+          <button type="button" id="modalDownloadPdfBtn"
+            class="px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-down" class="w-4 h-4 text-amber-300"></i> Download PDF
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="modalShareWaBtn"
+            class="px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
+          </button>
+          <button type="button" id="modalShareNativeBtn"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition">
+            <i data-lucide="share-2" class="w-4 h-4"></i> Other Apps
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Fallback Container -->
+  <div id="printArea" class="hidden"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
